@@ -1,0 +1,10 @@
+{
+  "note": "Starbright LED ring config v1 — palette: INDIGO #1e1b4b, VIOLET #8b5cf6, CYAN #5cf6e3, SILVER #e8e6f4",
+  "states": {
+    "idle":      { "spawnMs": 190, "life": 3000, "fadeIn": 1500, "hold": 500,  "bias":  0.0,  "maxBright": 0.25, "density": 13, "spinMode": "off",      "spinColor": "cyan",   "spinSpeed": 0,    "spinWidth": 1, "spinBrightness": 0    },
+    "wake":      { "spawnMs":  80, "life":  750, "fadeIn":  150, "hold": 200,  "bias":  0.0,  "maxBright": 1.00, "density": 10, "spinMode": "off",      "spinColor": "cyan",   "spinSpeed": 0,    "spinWidth": 1, "spinBrightness": 0    },
+    "listening": { "spawnMs":  90, "life":  950, "fadeIn":  150, "hold":  50,  "bias":  0.5,  "maxBright": 0.55, "density": 21, "spinMode": "gradient", "spinColor": "silver", "spinSpeed": 5.6,  "spinWidth": 5, "spinBrightness": 0.35 },
+    "thinking":  { "spawnMs": 180, "life": 3200, "fadeIn": 1400, "hold": 600,  "bias": -0.3,  "maxBright": 0.55, "density":  9, "spinMode": "gradient", "spinColor": "violet", "spinSpeed": 1.1,  "spinWidth": 4, "spinBrightness": 0.6  },
+    "replying":  { "spawnMs":  70, "life": 1500, "fadeIn":  700, "hold": 350,  "bias":  0.0,  "maxBright": 0.90, "density": 17, "spinMode": "pulse",    "spinColor": "violet", "spinSpeed": 4.0,  "spinWidth": 6, "spinBrightness": 0.5  }
+  }
+}
