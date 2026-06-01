@@ -1,0 +1,393 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Starbright LED Ring Sim v2</title>
+<style>
+  body { background:#0a0a14; color:#e8e6f4; font-family:system-ui,sans-serif; margin:0; padding:24px; }
+  h1 { font-weight:300; letter-spacing:.04em; margin:0 0 6px; color:#c4b5fd; }
+  .sub { color:#7c7a8e; margin-bottom:20px; font-size:13px; }
+  .layout { display:flex; gap:32px; flex-wrap:wrap; align-items:flex-start; }
+  .rings { flex: 1 1 600px; }
+  .panel { flex: 0 0 380px; background:#15132b; border:1px solid #2d2557; border-radius:10px; padding:18px; max-height:90vh; overflow-y:auto; position:sticky; top:20px; }
+  .ring-wrap { display:inline-block; position:relative; margin:0 16px 16px 0; vertical-align:top; }
+  canvas { display:block; background:radial-gradient(circle at center, #15132b 0%, #0a0a14 70%); border-radius:50%; cursor:pointer; }
+  canvas.selected { box-shadow:0 0 0 2px #8b5cf6, 0 0 20px rgba(139,92,246,0.4); }
+  .label { text-align:center; margin-top:8px; font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:#9ca3af; }
+  .params { font-size:10px; color:#6b7280; margin-top:2px; text-align:center; max-width:200px; }
+  .controls { margin-top:18px; }
+  button { background:#1e1b4b; color:#e8e6f4; border:1px solid #4c1d95; padding:8px 14px; margin:0 6px 6px 0; border-radius:6px; cursor:pointer; font-size:13px; }
+  button:hover { background:#312e7e; }
+  button.active { background:#8b5cf6; border-color:#a78bfa; color:#0a0a14; font-weight:600; }
+  .panel h2 { font-size:14px; color:#c4b5fd; margin:0 0 10px; font-weight:500; letter-spacing:.05em; text-transform:uppercase; }
+  .field { margin-bottom:10px; display:grid; grid-template-columns:1fr auto; gap:6px; align-items:center; }
+  .field label { font-size:12px; color:#9ca3af; }
+  .field input[type=range] { grid-column:1/3; width:100%; accent-color:#8b5cf6; }
+  .field .val { font-size:11px; color:#c4b5fd; font-variant-numeric:tabular-nums; }
+  .field input[type=number] { background:#0a0a14; color:#e8e6f4; border:1px solid #4c1d95; border-radius:4px; padding:3px 6px; width:70px; font-size:12px; }
+  .field select { background:#0a0a14; color:#e8e6f4; border:1px solid #4c1d95; border-radius:4px; padding:3px; font-size:12px; }
+  .section { border-top:1px solid #2d2557; padding-top:12px; margin-top:12px; }
+  .export { background:#5cf6e3; color:#0a0a14; border:none; font-weight:600; padding:10px 16px; width:100%; margin-top:10px; }
+  .export:hover { background:#7df8e9; }
+  textarea { width:100%; background:#0a0a14; color:#e8e6f4; border:1px solid #4c1d95; border-radius:6px; padding:8px; font-family:ui-monospace,monospace; font-size:11px; box-sizing:border-box; }
+  .layer-toggle { display:flex; align-items:center; gap:8px; margin-bottom:8px; }
+  .layer-toggle input { accent-color:#8b5cf6; }
+  details { margin-bottom:10px; }
+  summary { cursor:pointer; color:#c4b5fd; font-size:12px; padding:4px 0; user-select:none; }
+  .copied { color:#5cf6e3; font-size:11px; margin-left:8px; opacity:0; transition:opacity .3s; }
+  .copied.show { opacity:1; }
+</style></head>
+<body>
+<h1>✦ Starbright LED Ring Sim — v3 (12 LED · real ring size)</h1>
+<div class="sub">Click a ring to select & edit · Tune values · Export when happy · Density auto-clamped to 12</div>
+
+<div class="layout">
+  <div class="rings">
+    <div id="rings"></div>
+    <div class="controls">
+      <div class="sub" style="margin-bottom:8px">Force all rings to one state (or auto):</div>
+      <button data-s="all">Show all 5</button>
+      <button data-s="idle">Idle</button>
+      <button data-s="wake">Wake</button>
+      <button data-s="listening">Listening</button>
+      <button data-s="thinking">Thinking</button>
+      <button data-s="replying">Replying</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Editing: <span id="editName" style="color:#5cf6e3">listening</span></h2>
+    <div id="editor"></div>
+    <div class="section">
+      <button class="export" id="exportBtn">📋 Copy export to clipboard</button>
+      <span class="copied" id="copiedMsg">copied!</span>
+      <details style="margin-top:10px">
+        <summary>Show export JSON</summary>
+        <textarea id="exportText" rows="14" readonly></textarea>
+      </details>
+    </div>
+    <div class="section">
+      <button onclick="resetDefaults()" style="width:100%">↺ Reset to defaults</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const N = 12;
+const SIZE = 240;
+const LED_R = 13;
+const RING_R = 92;
+
+function lerp(a,b,t){return a+(b-a)*t}
+function paletteAt(t, bias){
+  if (bias) t = Math.min(1, Math.max(0, t + bias*0.35));
+  if (t < 0.5){
+    const u = t*2;
+    return [lerp(0x1e,0x8b,u), lerp(0x1b,0x5c,u), lerp(0x4b,0xf6,u)];
+  } else {
+    const u = (t-0.5)*2;
+    return [lerp(0x8b,0x5c,u), lerp(0x5c,0xf6,u), lerp(0xf6,0xe3,u)];
+  }
+}
+
+// === DEFAULT CONFIG ===
+const DEFAULTS = {
+  idle:      { spawnMs: 190, life: 3000, fadeIn: 1500, hold: 500,  bias:  0.0, maxBright: 0.25, density: 7,
+               spinMode: 'off', spinColor: 'cyan',   spinSpeed: 0,   spinWidth: 1, spinBrightness: 0    },
+  wake:      { spawnMs:  80, life:  750, fadeIn:  150, hold: 200,  bias:  0.0, maxBright: 1.00, density: 5,
+               spinMode: 'off', spinColor: 'cyan',   spinSpeed: 0,   spinWidth: 1, spinBrightness: 0    },
+  listening: { spawnMs:  90, life:  950, fadeIn:  150, hold:  50,  bias:  0.5, maxBright: 0.55, density: 11,
+               spinMode: 'gradient', spinColor: 'silver', spinSpeed: 5.6, spinWidth: 3, spinBrightness: 0.35 },
+  thinking:  { spawnMs: 180, life: 3200, fadeIn: 1400, hold: 600,  bias: -0.3, maxBright: 0.55, density: 5,
+               spinMode: 'gradient', spinColor: 'violet', spinSpeed: 1.1, spinWidth: 2, spinBrightness: 0.6  },
+  replying:  { spawnMs:  70, life: 1500, fadeIn:  700, hold: 350,  bias:  0.0, maxBright: 0.90, density: 9,
+               spinMode: 'pulse',    spinColor: 'violet', spinSpeed: 4.0, spinWidth: 3, spinBrightness: 0.5  },
+};
+
+let CFG = JSON.parse(JSON.stringify(DEFAULTS));
+
+const COLORS = {
+  indigo: [0x1e,0x1b,0x4b],
+  violet: [0x8b,0x5c,0xf6],
+  cyan:   [0x5c,0xf6,0xe3],
+  silver: [0xe8,0xe6,0xf4],
+};
+
+class Ring {
+  constructor(canvas, label, paramsEl, stateName){
+    this.cv = canvas; this.ctx = canvas.getContext('2d');
+    this.label = label; this.paramsEl = paramsEl;
+    this.twinkles = [];
+    this.lastSpawn = 0;
+    this.state = stateName;
+    this.spinPhase = 0;
+    this.lastTime = performance.now();
+    this.cv.width = SIZE; this.cv.height = SIZE;
+  }
+  setState(s){
+    this.state = s;
+    this.label.textContent = s;
+    this.updateParamsLabel();
+  }
+  updateParamsLabel(){
+    const c = CFG[this.state];
+    let txt = `${c.density}× · spawn ${c.spawnMs}ms · life ${c.life}ms`;
+    if (c.spinMode !== 'off') txt += ` · ${c.spinMode} ${c.spinColor} ${c.spinSpeed.toFixed(1)}Hz`;
+    this.paramsEl.textContent = txt;
+  }
+  spawn(now){
+    const c = CFG[this.state];
+    if (this.twinkles.length >= c.density*2) return;
+    this.twinkles.push({
+      pixel: (Math.random()*N)|0,
+      born: now,
+      life: c.life * (0.85 + Math.random()*0.3),
+      fadeIn: c.fadeIn,
+      hold: c.hold,
+      pal: Math.random(),
+      bias: c.bias,
+      maxBright: c.maxBright * (0.7 + Math.random()*0.3),
+    });
+  }
+  step(now){
+    const dt = (now - this.lastTime)/1000;
+    this.lastTime = now;
+    const c = CFG[this.state];
+
+    // spawn twinkles
+    if (c.spawnMs > 0 && c.density > 0 && now - this.lastSpawn > c.spawnMs){
+      this.spawn(now);
+      this.lastSpawn = now;
+    }
+    this.twinkles = this.twinkles.filter(t => now - t.born < t.life);
+
+    // advance spin phase
+    this.spinPhase += dt * c.spinSpeed;
+    this.spinPhase %= N;
+
+    // accumulate per-pixel RGB
+    const px = new Array(N).fill(null).map(()=>[0,0,0]);
+
+    // --- LAYER 1: spin ---
+    if (c.spinMode !== 'off' && c.spinBrightness > 0){
+      const baseColor = COLORS[c.spinColor] || COLORS.cyan;
+      for (let i=0;i<N;i++){
+        let dist = Math.abs(((i - this.spinPhase) % N + N) % N);
+        if (dist > N/2) dist = N - dist;
+
+        let intensity = 0;
+        if (c.spinMode === 'gradient'){
+          // 4 (or spinWidth) consecutive pixels, gradient indigo → brighter, leading edge brightest
+          const trail = ((i - this.spinPhase) % N + N) % N;  // 0=lead, grows backward
+          if (trail < c.spinWidth){
+            // fade from leading (1.0) to trailing (0.2)
+            intensity = lerp(1.0, 0.2, trail/c.spinWidth);
+          }
+        } else if (c.spinMode === 'comet'){
+          // long fading tail behind leading pixel
+          const trail = ((i - this.spinPhase) % N + N) % N;
+          const tailLen = N * 0.6;
+          if (trail < tailLen){
+            intensity = Math.pow(1 - trail/tailLen, 2.5);
+          }
+        } else if (c.spinMode === 'pulse'){
+          // single bright pixel + soft halo
+          if (dist < c.spinWidth){
+            intensity = 1 - dist/c.spinWidth;
+          }
+        }
+        intensity *= c.spinBrightness;
+        px[i][0] += baseColor[0]*intensity;
+        px[i][1] += baseColor[1]*intensity;
+        px[i][2] += baseColor[2]*intensity;
+      }
+    }
+
+    // --- LAYER 2: twinkles (additive) ---
+    for (const t of this.twinkles){
+      const age = now - t.born;
+      let b;
+      const fadeOut = t.life - t.fadeIn - t.hold;
+      if (age < t.fadeIn) b = age / t.fadeIn;
+      else if (age < t.fadeIn + t.hold) b = 1;
+      else b = Math.max(0, 1 - (age - t.fadeIn - t.hold)/fadeOut);
+      b *= t.maxBright;
+      const [r,g,bl] = paletteAt(t.pal, t.bias);
+      px[t.pixel][0] += r*b; px[t.pixel][1] += g*b; px[t.pixel][2] += bl*b;
+    }
+
+    // --- RENDER ---
+    const ctx = this.ctx;
+    ctx.fillStyle = 'rgba(10,10,20,0.4)';
+    ctx.fillRect(0,0,SIZE,SIZE);
+
+    for (let i=0;i<N;i++){
+      const ang = (i/N)*Math.PI*2 - Math.PI/2;
+      const x = SIZE/2 + Math.cos(ang)*RING_R;
+      const y = SIZE/2 + Math.sin(ang)*RING_R;
+      let [r,g,b] = px[i];
+      r = Math.min(255,r); g = Math.min(255,g); b = Math.min(255,b);
+      if (r+g+b > 6){
+        const grad = ctx.createRadialGradient(x,y,0,x,y,LED_R*2.2);
+        grad.addColorStop(0, `rgba(${r|0},${g|0},${b|0},0.85)`);
+        grad.addColorStop(1, `rgba(${r|0},${g|0},${b|0},0)`);
+        ctx.fillStyle = grad;
+        ctx.beginPath(); ctx.arc(x,y,LED_R*2.2,0,Math.PI*2); ctx.fill();
+      }
+      ctx.fillStyle = `rgb(${(r*0.4+25)|0},${(g*0.4+25)|0},${(b*0.4+45)|0})`;
+      ctx.beginPath(); ctx.arc(x,y,LED_R*0.55,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle = `rgba(${r|0},${g|0},${b|0},${Math.min(1,(r+g+b)/280)})`;
+      ctx.beginPath(); ctx.arc(x,y,LED_R*0.5,0,Math.PI*2); ctx.fill();
+    }
+  }
+}
+
+// Build rings
+const stateOrder = ['idle','wake','listening','thinking','replying'];
+const rings = [];
+const rwrap = document.getElementById('rings');
+for (const s of stateOrder){
+  const wrap = document.createElement('div');
+  wrap.className = 'ring-wrap';
+  const cv = document.createElement('canvas');
+  cv.dataset.state = s;
+  const lab = document.createElement('div'); lab.className = 'label';
+  const par = document.createElement('div'); par.className = 'params';
+  wrap.appendChild(cv); wrap.appendChild(lab); wrap.appendChild(par);
+  rwrap.appendChild(wrap);
+  const r = new Ring(cv, lab, par, s);
+  r.setState(s);
+  rings.push(r);
+  cv.onclick = () => selectState(s);
+}
+
+// === EDITOR ===
+let editingState = 'listening';
+
+function selectState(s){
+  editingState = s;
+  document.getElementById('editName').textContent = s;
+  document.querySelectorAll('canvas').forEach(c=>{
+    c.classList.toggle('selected', c.dataset.state === s);
+  });
+  buildEditor();
+}
+
+const FIELDS = [
+  { key:'density',     label:'Density (max twinkles)', min:0, max:12, step:1, type:'range' },
+  { key:'spawnMs',     label:'Spawn interval (ms)',    min:30, max:2000, step:10, type:'range' },
+  { key:'life',        label:'Twinkle lifetime (ms)',  min:200, max:5000, step:50, type:'range' },
+  { key:'fadeIn',      label:'Fade-in (ms)',           min:50, max:3000, step:50, type:'range' },
+  { key:'hold',        label:'Hold (ms)',              min:0, max:2000, step:50, type:'range' },
+  { key:'bias',        label:'Color bias (−1=indigo, +1=cyan)', min:-1, max:1, step:0.1, type:'range' },
+  { key:'maxBright',   label:'Max brightness',         min:0, max:1, step:0.05, type:'range' },
+];
+
+const SPIN_FIELDS = [
+  { key:'spinMode',       label:'Spin layer mode', type:'select', opts:['off','gradient','comet','pulse'] },
+  { key:'spinColor',      label:'Spin color',      type:'select', opts:['indigo','violet','cyan','silver'] },
+  { key:'spinSpeed',      label:'Spin speed (px/sec)', min:0, max:20, step:0.1, type:'range' },
+  { key:'spinWidth',      label:'Spin width (pixels)', min:1, max:12, step:1, type:'range' },
+  { key:'spinBrightness', label:'Spin brightness',     min:0, max:1, step:0.05, type:'range' },
+];
+
+function buildEditor(){
+  const ed = document.getElementById('editor');
+  ed.innerHTML = '';
+  const cfg = CFG[editingState];
+
+  function makeField(f){
+    const wrap = document.createElement('div'); wrap.className = 'field';
+    const lab = document.createElement('label'); lab.textContent = f.label;
+    const valSpan = document.createElement('span'); valSpan.className = 'val';
+
+    let input;
+    if (f.type === 'range'){
+      input = document.createElement('input');
+      input.type = 'range';
+      input.min = f.min; input.max = f.max; input.step = f.step;
+      input.value = cfg[f.key];
+      valSpan.textContent = (+cfg[f.key]).toFixed(f.step < 1 ? 2 : 0);
+      input.oninput = ()=>{
+        cfg[f.key] = +input.value;
+        valSpan.textContent = (+cfg[f.key]).toFixed(f.step < 1 ? 2 : 0);
+        rings.forEach(r=>r.updateParamsLabel());
+        updateExport();
+      };
+    } else if (f.type === 'select'){
+      input = document.createElement('select');
+      for (const o of f.opts){
+        const opt = document.createElement('option');
+        opt.value = o; opt.textContent = o;
+        if (cfg[f.key] === o) opt.selected = true;
+        input.appendChild(opt);
+      }
+      input.onchange = ()=>{
+        cfg[f.key] = input.value;
+        rings.forEach(r=>r.updateParamsLabel());
+        updateExport();
+      };
+    }
+    wrap.appendChild(lab); wrap.appendChild(valSpan);
+    if (f.type === 'range') wrap.appendChild(input); else { wrap.appendChild(input); valSpan.textContent = ''; }
+    return wrap;
+  }
+
+  ed.innerHTML = '<div style="font-size:11px;color:#7c7a8e;margin-bottom:8px">Twinkle layer:</div>';
+  for (const f of FIELDS) ed.appendChild(makeField(f));
+  const sec = document.createElement('div');
+  sec.className = 'section';
+  sec.innerHTML = '<div style="font-size:11px;color:#7c7a8e;margin-bottom:8px">Rotational layer (independent of twinkles):</div>';
+  ed.appendChild(sec);
+  for (const f of SPIN_FIELDS) ed.appendChild(makeField(f));
+}
+
+function updateExport(){
+  const out = {
+    note: "Starbright LED ring config — palette: INDIGO #1e1b4b, VIOLET #8b5cf6, CYAN #5cf6e3, SILVER #e8e6f4",
+    states: CFG,
+  };
+  document.getElementById('exportText').value = JSON.stringify(out, null, 2);
+}
+
+document.getElementById('exportBtn').onclick = async ()=>{
+  const txt = document.getElementById('exportText').value;
+  try {
+    await navigator.clipboard.writeText(txt);
+    const m = document.getElementById('copiedMsg');
+    m.classList.add('show');
+    setTimeout(()=>m.classList.remove('show'), 1500);
+  } catch (e) {
+    document.getElementById('exportText').select();
+    document.execCommand('copy');
+  }
+};
+
+function resetDefaults(){
+  CFG = JSON.parse(JSON.stringify(DEFAULTS));
+  buildEditor();
+  rings.forEach(r=>r.updateParamsLabel());
+  updateExport();
+}
+
+// State filter buttons
+document.querySelectorAll('.controls button').forEach(b=>{
+  b.onclick = ()=>{
+    document.querySelectorAll('.controls button').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active');
+    const s = b.dataset.s;
+    if (s === 'all'){
+      stateOrder.forEach((st,i)=>rings[i].setState(st));
+    } else {
+      rings.forEach(r=>r.setState(s));
+    }
+  };
+});
+
+selectState('listening');
+updateExport();
+
+function frame(now){
+  rings.forEach(r => r.step(now));
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body></html>
