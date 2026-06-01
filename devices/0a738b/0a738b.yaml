@@ -1,0 +1,37 @@
+substitutions:
+  name: home-assistant-voice-0a738b
+  friendly_name: Home Assistant Voice 0a738b
+
+packages:
+  Home Assistant Voice PE:
+    url: https://github.com/esphome/home-assistant-voice-pe
+    file: home-assistant-voice.yaml
+    ref: 26.5.0
+    refresh: 0s
+  Starbright LED Theme:
+    url: https://github.com/PolyphonyRequiem/wakewords
+    file: led_theme/starbright_leds.yaml
+    ref: main
+    refresh: 0s
+
+esphome:
+  name: ${name}
+  friendly_name: ${friendly_name}
+  name_add_mac_suffix: false
+
+api:
+  encryption:
+    key: !secret api_encryption_key
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+micro_wake_word:
+  models:
+    - model: https://github.com/PolyphonyRequiem/wakewords/raw/main/hey_starbright.json
+      id: hey_starbright

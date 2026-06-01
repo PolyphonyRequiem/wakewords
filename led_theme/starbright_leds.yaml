@@ -1,35 +1,18 @@
-# Starbright LED ring theme — overrides the Nabu Voice PE stock effects
-# in-place by reusing their effect names. The Nabu control_leds_* scripts
-# call effects like "Listening For Command" / "Thinking" / "Replying" /
-# "Waiting for Command" / "Voice Assistant Idle" by name, so redefining
-# those same names here lets us swap the visuals without forking the package.
+# Starbright LED ring theme — calm starfield variants for all 5 states.
+# v2: no spin layers, gentle densities, slower fades. Tuned for close-range viewing.
 #
 # Palette: INDIGO #1e1b4b, VIOLET #8b5cf6, CYAN #5cf6e3, SILVER #e8e6f4
 # Ring: 12 LEDs (Voice PE hardware)
-#
-# Effect architecture: each lambda maintains a static array of "twinkles"
-# {pixel, age_ms, life_ms, fadeIn_ms, hold_ms, palette_t, bias, maxBright}
-# plus a spin layer (gradient/comet/pulse) that draws underneath. State
-# transitions reset the twinkle array via global flag.
-
-globals:
-  - id: starbright_state
-    type: int
-    restore_value: false
-    initial_value: '0'   # 0=idle, 1=wake, 2=listening, 3=thinking, 4=replying
 
 light:
-  - id: !extend led_ring             # !extend merges into Nabu's existing led_ring instead of declaring a new light
+  - id: !extend led_ring
     effects:
 
-      # ===== IDLE (Nabu calls effect "Voice Assistant Idle") =====
+      # ===== IDLE — slow violet starfield =====
       - addressable_lambda:
           name: "Voice Assistant Idle"
           update_interval: 33ms
           lambda: |-
-            // ---- Starbright starfield: idle ----
-            // density=7, spawnMs=190, life=3000, fadeIn=1500, hold=500
-            // bias=0.0, maxBright=0.25, no spin
             static const int N = 12;
             static const int MAX_TW = 16;
             struct Tw { int8_t px; int16_t age_ms; int16_t life_ms; int16_t fade_in_ms; int16_t hold_ms; float pal; float maxB; };
@@ -38,31 +21,25 @@ light:
             static int last_state = -1;
             int now = millis();
             if (last_state != 0) { for (int i=0;i<MAX_TW;i++) tw[i].life_ms = 0; last_state = 0; last_spawn = now; }
-
-            // spawn
-            if (now - last_spawn > 190) {
+            int spawn_ms=190, density=7, life=3000, fade_in=1500, hold=500; float maxB=0.25f, bias=0.0f;
+            if (now - last_spawn > spawn_ms) {
               for (int i=0;i<MAX_TW;i++) {
                 if (tw[i].life_ms <= 0 || tw[i].age_ms >= tw[i].life_ms) {
-                  // count active for density cap (7)
-                  int active = 0;
-                  for (int j=0;j<MAX_TW;j++) if (tw[j].life_ms > 0 && tw[j].age_ms < tw[j].life_ms) active++;
-                  if (active < 7) {
+                  int active=0; for (int j=0;j<MAX_TW;j++) if (tw[j].life_ms>0 && tw[j].age_ms<tw[j].life_ms) active++;
+                  if (active < density) {
                     tw[i].px = (esp_random() % N);
                     tw[i].age_ms = 0;
-                    tw[i].life_ms = 3000 + (esp_random() % 900) - 450;
-                    tw[i].fade_in_ms = 1500;
-                    tw[i].hold_ms = 500;
+                    tw[i].life_ms = life + (esp_random() % (life*3/10)) - (life*15/100);
+                    tw[i].fade_in_ms = fade_in; tw[i].hold_ms = hold;
                     tw[i].pal = (float)(esp_random() % 1000) / 1000.0f;
-                    tw[i].maxB = 0.25f * (0.7f + (float)(esp_random() % 300)/1000.0f);
+                    tw[i].maxB = maxB * (0.7f + (float)(esp_random() % 300)/1000.0f);
                     last_spawn = now;
                   }
                   break;
                 }
               }
             }
-
-            // render: clear, then add twinkles
-            float px_r[N] = {0}, px_g[N] = {0}, px_b[N] = {0};
+            float px_r[N]={0}, px_g[N]={0}, px_b[N]={0};
             for (int i=0;i<MAX_TW;i++) {
               if (tw[i].life_ms <= 0) continue;
               tw[i].age_ms += 33;
@@ -73,312 +50,65 @@ light:
               else if (tw[i].age_ms < tw[i].fade_in_ms + tw[i].hold_ms) br = 1.0f;
               else br = max(0.0f, 1.0f - (float)(tw[i].age_ms - tw[i].fade_in_ms - tw[i].hold_ms) / fade_out);
               br *= tw[i].maxB;
-              // palette: bias=0, full INDIGO->VIOLET->CYAN
-              float t = tw[i].pal;
+              float t = tw[i].pal + bias*0.35f; if (t>1.0f) t=1.0f; if (t<0.0f) t=0.0f;
               float r,g,b;
-              if (t < 0.5f) { float u=t*2; r=0x1e +(0x8b-0x1e)*u; g=0x1b +(0x5c-0x1b)*u; b=0x4b +(0xf6-0x4b)*u; }
-              else { float u=(t-0.5f)*2; r=0x8b +(0x5c-0x8b)*u; g=0x5c +(0xf6-0x5c)*u; b=0xf6 +(0xe3-0xf6)*u; }
-              px_r[tw[i].px] += r * br;
-              px_g[tw[i].px] += g * br;
-              px_b[tw[i].px] += b * br;
+              if (t < 0.5f) { float u=t*2; r=0x1e + (0x8b-0x1e)*u; g=0x1b + (0x5c-0x1b)*u; b=0x4b + (0xf6-0x4b)*u; }
+              else { float u=(t-0.5f)*2; r=0x8b + (0x5c-0x8b)*u; g=0x5c + (0xf6-0x5c)*u; b=0xf6 + (0xe3-0xf6)*u; }
+              px_r[tw[i].px] += r * br; px_g[tw[i].px] += g * br; px_b[tw[i].px] += b * br;
             }
-            for (int i=0;i<N;i++) {
-              uint8_t r = (uint8_t)min(255.0f, px_r[i]);
-              uint8_t g = (uint8_t)min(255.0f, px_g[i]);
-              uint8_t b = (uint8_t)min(255.0f, px_b[i]);
-              it[i] = Color(r, g, b);
-            }
+            for (int i=0;i<N;i++) it[i] = Color((uint8_t)min(255.0f,px_r[i]),(uint8_t)min(255.0f,px_g[i]),(uint8_t)min(255.0f,px_b[i]));
 
-      # ===== WAKE / Waiting for Command =====
-      # Stock name: "Waiting for Command". Maps to "wake" in our spec.
+      # ===== WAKE — gentle violet pulse, NOT a strobe =====
       - addressable_lambda:
           name: "Waiting for Command"
           update_interval: 33ms
           lambda: |-
-            // density=5, spawnMs=80, life=750, fadeIn=150, hold=200
-            // bias=0.0, maxBright=1.00, no spin
+            // single soft full-ring violet breath, ~1.2 sec cycle
             static const int N = 12;
-            static const int MAX_TW = 12;
-            struct Tw { int8_t px; int16_t age_ms; int16_t life_ms; int16_t fade_in_ms; int16_t hold_ms; float pal; float maxB; };
-            static Tw tw[MAX_TW] = {0};
-            static int last_spawn = 0;
             static int last_state = -1;
+            static int t0 = 0;
             int now = millis();
-            if (last_state != 1) { for (int i=0;i<MAX_TW;i++) tw[i].life_ms = 0; last_state = 1; last_spawn = now; }
+            if (last_state != 1) { last_state = 1; t0 = now; }
+            float phase = ((now - t0) % 1200) / 1200.0f;  // 0..1
+            float br = 0.5f + 0.5f * sinf(phase * 6.2831853f);  // 0..1 smooth
+            br *= 0.6f;  // cap brightness
+            uint8_t r = (uint8_t)(0x8b * br);
+            uint8_t g = (uint8_t)(0x5c * br);
+            uint8_t b = (uint8_t)(0xf6 * br);
+            for (int i=0;i<N;i++) it[i] = Color(r, g, b);
 
-            if (now - last_spawn > 80) {
-              for (int i=0;i<MAX_TW;i++) {
-                if (tw[i].life_ms <= 0 || tw[i].age_ms >= tw[i].life_ms) {
-                  int active = 0;
-                  for (int j=0;j<MAX_TW;j++) if (tw[j].life_ms > 0 && tw[j].age_ms < tw[j].life_ms) active++;
-                  if (active < 5) {
-                    tw[i].px = (esp_random() % N);
-                    tw[i].age_ms = 0;
-                    tw[i].life_ms = 750 + (esp_random() % 226) - 113;
-                    tw[i].fade_in_ms = 150;
-                    tw[i].hold_ms = 200;
-                    tw[i].pal = (float)(esp_random() % 1000) / 1000.0f;
-                    tw[i].maxB = 1.0f * (0.7f + (float)(esp_random() % 300)/1000.0f);
-                    last_spawn = now;
-                  }
-                  break;
-                }
-              }
-            }
-
-            float px_r[N] = {0}, px_g[N] = {0}, px_b[N] = {0};
-            for (int i=0;i<MAX_TW;i++) {
-              if (tw[i].life_ms <= 0) continue;
-              tw[i].age_ms += 33;
-              if (tw[i].age_ms >= tw[i].life_ms) continue;
-              float br;
-              int fade_out = tw[i].life_ms - tw[i].fade_in_ms - tw[i].hold_ms;
-              if (tw[i].age_ms < tw[i].fade_in_ms) br = (float)tw[i].age_ms / tw[i].fade_in_ms;
-              else if (tw[i].age_ms < tw[i].fade_in_ms + tw[i].hold_ms) br = 1.0f;
-              else br = max(0.0f, 1.0f - (float)(tw[i].age_ms - tw[i].fade_in_ms - tw[i].hold_ms) / fade_out);
-              br *= tw[i].maxB;
-              float t = tw[i].pal;
-              float r,g,b;
-              if (t < 0.5f) { float u=t*2; r=0x1e +(0x8b-0x1e)*u; g=0x1b +(0x5c-0x1b)*u; b=0x4b +(0xf6-0x4b)*u; }
-              else { float u=(t-0.5f)*2; r=0x8b +(0x5c-0x8b)*u; g=0x5c +(0xf6-0x5c)*u; b=0xf6 +(0xe3-0xf6)*u; }
-              px_r[tw[i].px] += r * br;
-              px_g[tw[i].px] += g * br;
-              px_b[tw[i].px] += b * br;
-            }
-            for (int i=0;i<N;i++) {
-              uint8_t r = (uint8_t)min(255.0f, px_r[i]);
-              uint8_t g = (uint8_t)min(255.0f, px_g[i]);
-              uint8_t b = (uint8_t)min(255.0f, px_b[i]);
-              it[i] = Color(r, g, b);
-            }
-
-      # ===== LISTENING (Nabu: "Listening For Command") =====
+      # ===== LISTENING — slow cyan starfield, calm =====
       - addressable_lambda:
           name: "Listening For Command"
           update_interval: 33ms
           lambda: |-
-            // density=11, spawnMs=90, life=950, fadeIn=150, hold=50
-            // bias=+0.5 (cyan-leaning), maxBright=0.55
-            // SPIN: gradient, silver, 5.6 px/sec, width=3, brightness=0.35
-            static const int N = 12;
-            static const int MAX_TW = 16;
-            struct Tw { int8_t px; int16_t age_ms; int16_t life_ms; int16_t fade_in_ms; int16_t hold_ms; float pal; float maxB; };
-            static Tw tw[MAX_TW] = {0};
-            static int last_spawn = 0;
-            static float spin_phase = 0.0f;
-            static int last_ms = 0;
-            static int last_state = -1;
-            int now = millis();
-            if (last_state != 2) { for (int i=0;i<MAX_TW;i++) tw[i].life_ms = 0; last_state = 2; last_spawn = now; spin_phase = 0; last_ms = now; }
-            float dt = (now - last_ms) / 1000.0f;
-            last_ms = now;
-            spin_phase += dt * 5.6f;
-            spin_phase = fmodf(spin_phase, (float)N);
-
-            if (now - last_spawn > 90) {
-              for (int i=0;i<MAX_TW;i++) {
-                if (tw[i].life_ms <= 0 || tw[i].age_ms >= tw[i].life_ms) {
-                  int active = 0;
-                  for (int j=0;j<MAX_TW;j++) if (tw[j].life_ms > 0 && tw[j].age_ms < tw[j].life_ms) active++;
-                  if (active < 11) {
-                    tw[i].px = (esp_random() % N);
-                    tw[i].age_ms = 0;
-                    tw[i].life_ms = 950 + (esp_random() % 286) - 143;
-                    tw[i].fade_in_ms = 150;
-                    tw[i].hold_ms = 50;
-                    tw[i].pal = (float)(esp_random() % 1000) / 1000.0f;
-                    tw[i].maxB = 0.55f * (0.7f + (float)(esp_random() % 300)/1000.0f);
-                    last_spawn = now;
-                  }
-                  break;
-                }
-              }
-            }
-
-            float px_r[N] = {0}, px_g[N] = {0}, px_b[N] = {0};
-
-            // SPIN LAYER: silver gradient, width 3, leading edge brightest
-            for (int i=0;i<N;i++) {
-              float trail = fmodf((float)i - spin_phase + N, (float)N);
-              if (trail < 3.0f) {
-                float intensity = 1.0f - trail/3.0f * 0.8f;  // lead 1.0, back 0.2
-                intensity *= 0.35f;
-                px_r[i] += 0xe8 * intensity;
-                px_g[i] += 0xe6 * intensity;
-                px_b[i] += 0xf4 * intensity;
-              }
-            }
-
-            // TWINKLE LAYER (additive)
-            for (int i=0;i<MAX_TW;i++) {
-              if (tw[i].life_ms <= 0) continue;
-              tw[i].age_ms += 33;
-              if (tw[i].age_ms >= tw[i].life_ms) continue;
-              float br;
-              int fade_out = tw[i].life_ms - tw[i].fade_in_ms - tw[i].hold_ms;
-              if (tw[i].age_ms < tw[i].fade_in_ms) br = (float)tw[i].age_ms / tw[i].fade_in_ms;
-              else if (tw[i].age_ms < tw[i].fade_in_ms + tw[i].hold_ms) br = 1.0f;
-              else br = max(0.0f, 1.0f - (float)(tw[i].age_ms - tw[i].fade_in_ms - tw[i].hold_ms) / fade_out);
-              br *= tw[i].maxB;
-              // bias = +0.5 → palette shifted toward cyan
-              float t = tw[i].pal + 0.5f * 0.35f;
-              if (t > 1.0f) t = 1.0f; if (t < 0.0f) t = 0.0f;
-              float r,g,b;
-              if (t < 0.5f) { float u=t*2; r=0x1e +(0x8b-0x1e)*u; g=0x1b +(0x5c-0x1b)*u; b=0x4b +(0xf6-0x4b)*u; }
-              else { float u=(t-0.5f)*2; r=0x8b +(0x5c-0x8b)*u; g=0x5c +(0xf6-0x5c)*u; b=0xf6 +(0xe3-0xf6)*u; }
-              px_r[tw[i].px] += r * br;
-              px_g[tw[i].px] += g * br;
-              px_b[tw[i].px] += b * br;
-            }
-            for (int i=0;i<N;i++) {
-              uint8_t r = (uint8_t)min(255.0f, px_r[i]);
-              uint8_t g = (uint8_t)min(255.0f, px_g[i]);
-              uint8_t b = (uint8_t)min(255.0f, px_b[i]);
-              it[i] = Color(r, g, b);
-            }
-
-      # ===== THINKING =====
-      - addressable_lambda:
-          name: "Thinking"
-          update_interval: 50ms
-          lambda: |-
-            // density=5, spawnMs=180, life=3200, fadeIn=1400, hold=600
-            // bias=-0.3 (indigo-leaning), maxBright=0.55
-            // SPIN: gradient, violet, 1.1 px/sec, width=2, brightness=0.6
             static const int N = 12;
             static const int MAX_TW = 12;
             struct Tw { int8_t px; int16_t age_ms; int16_t life_ms; int16_t fade_in_ms; int16_t hold_ms; float pal; float maxB; };
             static Tw tw[MAX_TW] = {0};
             static int last_spawn = 0;
-            static float spin_phase = 0.0f;
-            static int last_ms = 0;
             static int last_state = -1;
             int now = millis();
-            if (last_state != 3) { for (int i=0;i<MAX_TW;i++) tw[i].life_ms = 0; last_state = 3; last_spawn = now; spin_phase = 0; last_ms = now; }
-            float dt = (now - last_ms) / 1000.0f;
-            last_ms = now;
-            spin_phase += dt * 1.1f;
-            spin_phase = fmodf(spin_phase, (float)N);
-
-            if (now - last_spawn > 180) {
+            if (last_state != 2) { for (int i=0;i<MAX_TW;i++) tw[i].life_ms = 0; last_state = 2; last_spawn = now; }
+            int spawn_ms=220, density=5, life=2200, fade_in=900, hold=400; float maxB=0.45f, bias=0.6f;
+            if (now - last_spawn > spawn_ms) {
               for (int i=0;i<MAX_TW;i++) {
                 if (tw[i].life_ms <= 0 || tw[i].age_ms >= tw[i].life_ms) {
-                  int active = 0;
-                  for (int j=0;j<MAX_TW;j++) if (tw[j].life_ms > 0 && tw[j].age_ms < tw[j].life_ms) active++;
-                  if (active < 5) {
+                  int active=0; for (int j=0;j<MAX_TW;j++) if (tw[j].life_ms>0 && tw[j].age_ms<tw[j].life_ms) active++;
+                  if (active < density) {
                     tw[i].px = (esp_random() % N);
                     tw[i].age_ms = 0;
-                    tw[i].life_ms = 3200 + (esp_random() % 960) - 480;
-                    tw[i].fade_in_ms = 1400;
-                    tw[i].hold_ms = 600;
+                    tw[i].life_ms = life + (esp_random() % (life*3/10)) - (life*15/100);
+                    tw[i].fade_in_ms = fade_in; tw[i].hold_ms = hold;
                     tw[i].pal = (float)(esp_random() % 1000) / 1000.0f;
-                    tw[i].maxB = 0.55f * (0.7f + (float)(esp_random() % 300)/1000.0f);
+                    tw[i].maxB = maxB * (0.7f + (float)(esp_random() % 300)/1000.0f);
                     last_spawn = now;
                   }
                   break;
                 }
               }
             }
-
-            float px_r[N] = {0}, px_g[N] = {0}, px_b[N] = {0};
-
-            // SPIN: violet gradient width 2, slow chase
-            for (int i=0;i<N;i++) {
-              float trail = fmodf((float)i - spin_phase + N, (float)N);
-              if (trail < 2.0f) {
-                float intensity = 1.0f - trail/2.0f * 0.8f;
-                intensity *= 0.6f;
-                px_r[i] += 0x8b * intensity;
-                px_g[i] += 0x5c * intensity;
-                px_b[i] += 0xf6 * intensity;
-              }
-            }
-
-            for (int i=0;i<MAX_TW;i++) {
-              if (tw[i].life_ms <= 0) continue;
-              tw[i].age_ms += 50;
-              if (tw[i].age_ms >= tw[i].life_ms) continue;
-              float br;
-              int fade_out = tw[i].life_ms - tw[i].fade_in_ms - tw[i].hold_ms;
-              if (tw[i].age_ms < tw[i].fade_in_ms) br = (float)tw[i].age_ms / tw[i].fade_in_ms;
-              else if (tw[i].age_ms < tw[i].fade_in_ms + tw[i].hold_ms) br = 1.0f;
-              else br = max(0.0f, 1.0f - (float)(tw[i].age_ms - tw[i].fade_in_ms - tw[i].hold_ms) / fade_out);
-              br *= tw[i].maxB;
-              // bias = -0.3 → indigo
-              float t = tw[i].pal - 0.3f * 0.35f;
-              if (t > 1.0f) t = 1.0f; if (t < 0.0f) t = 0.0f;
-              float r,g,b;
-              if (t < 0.5f) { float u=t*2; r=0x1e +(0x8b-0x1e)*u; g=0x1b +(0x5c-0x1b)*u; b=0x4b +(0xf6-0x4b)*u; }
-              else { float u=(t-0.5f)*2; r=0x8b +(0x5c-0x8b)*u; g=0x5c +(0xf6-0x5c)*u; b=0xf6 +(0xe3-0xf6)*u; }
-              px_r[tw[i].px] += r * br;
-              px_g[tw[i].px] += g * br;
-              px_b[tw[i].px] += b * br;
-            }
-            for (int i=0;i<N;i++) {
-              uint8_t r = (uint8_t)min(255.0f, px_r[i]);
-              uint8_t g = (uint8_t)min(255.0f, px_g[i]);
-              uint8_t b = (uint8_t)min(255.0f, px_b[i]);
-              it[i] = Color(r, g, b);
-            }
-
-      # ===== REPLYING =====
-      - addressable_lambda:
-          name: "Replying"
-          update_interval: 33ms
-          lambda: |-
-            // density=9, spawnMs=70, life=1500, fadeIn=700, hold=350
-            // bias=0.0, maxBright=0.9
-            // SPIN: pulse, violet, 4 px/sec, width=3, brightness=0.5
-            static const int N = 12;
-            static const int MAX_TW = 16;
-            struct Tw { int8_t px; int16_t age_ms; int16_t life_ms; int16_t fade_in_ms; int16_t hold_ms; float pal; float maxB; };
-            static Tw tw[MAX_TW] = {0};
-            static int last_spawn = 0;
-            static float spin_phase = 0.0f;
-            static int last_ms = 0;
-            static int last_state = -1;
-            int now = millis();
-            if (last_state != 4) { for (int i=0;i<MAX_TW;i++) tw[i].life_ms = 0; last_state = 4; last_spawn = now; spin_phase = 0; last_ms = now; }
-            float dt = (now - last_ms) / 1000.0f;
-            last_ms = now;
-            spin_phase += dt * 4.0f;
-            spin_phase = fmodf(spin_phase, (float)N);
-
-            if (now - last_spawn > 70) {
-              for (int i=0;i<MAX_TW;i++) {
-                if (tw[i].life_ms <= 0 || tw[i].age_ms >= tw[i].life_ms) {
-                  int active = 0;
-                  for (int j=0;j<MAX_TW;j++) if (tw[j].life_ms > 0 && tw[j].age_ms < tw[j].life_ms) active++;
-                  if (active < 9) {
-                    tw[i].px = (esp_random() % N);
-                    tw[i].age_ms = 0;
-                    tw[i].life_ms = 1500 + (esp_random() % 450) - 225;
-                    tw[i].fade_in_ms = 700;
-                    tw[i].hold_ms = 350;
-                    tw[i].pal = (float)(esp_random() % 1000) / 1000.0f;
-                    tw[i].maxB = 0.9f * (0.7f + (float)(esp_random() % 300)/1000.0f);
-                    last_spawn = now;
-                  }
-                  break;
-                }
-              }
-            }
-
-            float px_r[N] = {0}, px_g[N] = {0}, px_b[N] = {0};
-
-            // PULSE SPIN: single bright violet pixel + soft halo, width 3
-            for (int i=0;i<N;i++) {
-              float dist = fabsf((float)i - spin_phase);
-              if (dist > N/2.0f) dist = N - dist;
-              if (dist < 3.0f) {
-                float intensity = 1.0f - dist/3.0f;
-                intensity *= 0.5f;
-                px_r[i] += 0x8b * intensity;
-                px_g[i] += 0x5c * intensity;
-                px_b[i] += 0xf6 * intensity;
-              }
-            }
-
+            float px_r[N]={0}, px_g[N]={0}, px_b[N]={0};
             for (int i=0;i<MAX_TW;i++) {
               if (tw[i].life_ms <= 0) continue;
               tw[i].age_ms += 33;
@@ -389,18 +119,81 @@ light:
               else if (tw[i].age_ms < tw[i].fade_in_ms + tw[i].hold_ms) br = 1.0f;
               else br = max(0.0f, 1.0f - (float)(tw[i].age_ms - tw[i].fade_in_ms - tw[i].hold_ms) / fade_out);
               br *= tw[i].maxB;
-              // bias = 0
-              float t = tw[i].pal;
+              float t = tw[i].pal + bias*0.35f; if (t>1.0f) t=1.0f; if (t<0.0f) t=0.0f;
               float r,g,b;
-              if (t < 0.5f) { float u=t*2; r=0x1e +(0x8b-0x1e)*u; g=0x1b +(0x5c-0x1b)*u; b=0x4b +(0xf6-0x4b)*u; }
-              else { float u=(t-0.5f)*2; r=0x8b +(0x5c-0x8b)*u; g=0x5c +(0xf6-0x5c)*u; b=0xf6 +(0xe3-0xf6)*u; }
-              px_r[tw[i].px] += r * br;
-              px_g[tw[i].px] += g * br;
-              px_b[tw[i].px] += b * br;
+              if (t < 0.5f) { float u=t*2; r=0x1e + (0x8b-0x1e)*u; g=0x1b + (0x5c-0x1b)*u; b=0x4b + (0xf6-0x4b)*u; }
+              else { float u=(t-0.5f)*2; r=0x8b + (0x5c-0x8b)*u; g=0x5c + (0xf6-0x5c)*u; b=0xf6 + (0xe3-0xf6)*u; }
+              px_r[tw[i].px] += r * br; px_g[tw[i].px] += g * br; px_b[tw[i].px] += b * br;
             }
-            for (int i=0;i<N;i++) {
-              uint8_t r = (uint8_t)min(255.0f, px_r[i]);
-              uint8_t g = (uint8_t)min(255.0f, px_g[i]);
-              uint8_t b = (uint8_t)min(255.0f, px_b[i]);
-              it[i] = Color(r, g, b);
+            for (int i=0;i<N;i++) it[i] = Color((uint8_t)min(255.0f,px_r[i]),(uint8_t)min(255.0f,px_g[i]),(uint8_t)min(255.0f,px_b[i]));
+
+      # ===== THINKING — slow indigo-violet breathing ring =====
+      - addressable_lambda:
+          name: "Thinking"
+          update_interval: 50ms
+          lambda: |-
+            // soft indigo->violet breath, ~3 sec cycle, full ring lit very dim
+            static const int N = 12;
+            static int last_state = -1;
+            static int t0 = 0;
+            int now = millis();
+            if (last_state != 3) { last_state = 3; t0 = now; }
+            float phase = ((now - t0) % 3000) / 3000.0f;
+            float br = 0.5f + 0.5f * sinf(phase * 6.2831853f);
+            br = 0.15f + br * 0.30f;  // 0.15..0.45
+            // mix indigo<->violet based on phase
+            float u = br;
+            uint8_t r = (uint8_t)((0x1e + (0x8b-0x1e)*u) * br);
+            uint8_t g = (uint8_t)((0x1b + (0x5c-0x1b)*u) * br);
+            uint8_t b = (uint8_t)((0x4b + (0xf6-0x4b)*u) * br);
+            for (int i=0;i<N;i++) it[i] = Color(r, g, b);
+
+      # ===== REPLYING — soft violet starfield, faster than idle =====
+      - addressable_lambda:
+          name: "Replying"
+          update_interval: 33ms
+          lambda: |-
+            static const int N = 12;
+            static const int MAX_TW = 12;
+            struct Tw { int8_t px; int16_t age_ms; int16_t life_ms; int16_t fade_in_ms; int16_t hold_ms; float pal; float maxB; };
+            static Tw tw[MAX_TW] = {0};
+            static int last_spawn = 0;
+            static int last_state = -1;
+            int now = millis();
+            if (last_state != 4) { for (int i=0;i<MAX_TW;i++) tw[i].life_ms = 0; last_state = 4; last_spawn = now; }
+            int spawn_ms=140, density=6, life=1500, fade_in=600, hold=300; float maxB=0.6f, bias=0.0f;
+            if (now - last_spawn > spawn_ms) {
+              for (int i=0;i<MAX_TW;i++) {
+                if (tw[i].life_ms <= 0 || tw[i].age_ms >= tw[i].life_ms) {
+                  int active=0; for (int j=0;j<MAX_TW;j++) if (tw[j].life_ms>0 && tw[j].age_ms<tw[j].life_ms) active++;
+                  if (active < density) {
+                    tw[i].px = (esp_random() % N);
+                    tw[i].age_ms = 0;
+                    tw[i].life_ms = life + (esp_random() % (life*3/10)) - (life*15/100);
+                    tw[i].fade_in_ms = fade_in; tw[i].hold_ms = hold;
+                    tw[i].pal = (float)(esp_random() % 1000) / 1000.0f;
+                    tw[i].maxB = maxB * (0.7f + (float)(esp_random() % 300)/1000.0f);
+                    last_spawn = now;
+                  }
+                  break;
+                }
+              }
             }
+            float px_r[N]={0}, px_g[N]={0}, px_b[N]={0};
+            for (int i=0;i<MAX_TW;i++) {
+              if (tw[i].life_ms <= 0) continue;
+              tw[i].age_ms += 33;
+              if (tw[i].age_ms >= tw[i].life_ms) continue;
+              float br;
+              int fade_out = tw[i].life_ms - tw[i].fade_in_ms - tw[i].hold_ms;
+              if (tw[i].age_ms < tw[i].fade_in_ms) br = (float)tw[i].age_ms / tw[i].fade_in_ms;
+              else if (tw[i].age_ms < tw[i].fade_in_ms + tw[i].hold_ms) br = 1.0f;
+              else br = max(0.0f, 1.0f - (float)(tw[i].age_ms - tw[i].fade_in_ms - tw[i].hold_ms) / fade_out);
+              br *= tw[i].maxB;
+              float t = tw[i].pal + bias*0.35f; if (t>1.0f) t=1.0f; if (t<0.0f) t=0.0f;
+              float r,g,b;
+              if (t < 0.5f) { float u=t*2; r=0x1e + (0x8b-0x1e)*u; g=0x1b + (0x5c-0x1b)*u; b=0x4b + (0xf6-0x4b)*u; }
+              else { float u=(t-0.5f)*2; r=0x8b + (0x5c-0x8b)*u; g=0x5c + (0xf6-0x5c)*u; b=0xf6 + (0xe3-0xf6)*u; }
+              px_r[tw[i].px] += r * br; px_g[tw[i].px] += g * br; px_b[tw[i].px] += b * br;
+            }
+            for (int i=0;i<N;i++) it[i] = Color((uint8_t)min(255.0f,px_r[i]),(uint8_t)min(255.0f,px_g[i]),(uint8_t)min(255.0f,px_b[i]));
