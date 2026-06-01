@@ -19,7 +19,7 @@ globals:
     initial_value: '0'   # 0=idle, 1=wake, 2=listening, 3=thinking, 4=replying
 
 light:
-  - id: led_ring                    # MUST match Nabu's id — replaces their effects
+  - id: !extend led_ring             # !extend merges into Nabu's existing led_ring instead of declaring a new light
     effects:
 
       # ===== IDLE (Nabu calls effect "Voice Assistant Idle") =====
