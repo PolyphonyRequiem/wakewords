@@ -47,13 +47,13 @@ light:
                   int active = 0;
                   for (int j=0;j<MAX_TW;j++) if (tw[j].life_ms > 0 && tw[j].age_ms < tw[j].life_ms) active++;
                   if (active < 7) {
-                    tw[i].px = random(0, N);
+                    tw[i].px = (esp_random() % N);
                     tw[i].age_ms = 0;
-                    tw[i].life_ms = 3000 + random(0, 900) - 450;
+                    tw[i].life_ms = 3000 + (esp_random() % 900) - 450;
                     tw[i].fade_in_ms = 1500;
                     tw[i].hold_ms = 500;
-                    tw[i].pal = (float)random(0, 1000) / 1000.0f;
-                    tw[i].maxB = 0.25f * (0.7f + (float)random(0,300)/1000.0f);
+                    tw[i].pal = (float)(esp_random() % 1000) / 1000.0f;
+                    tw[i].maxB = 0.25f * (0.7f + (float)(esp_random() % 300)/1000.0f);
                     last_spawn = now;
                   }
                   break;
@@ -76,8 +76,8 @@ light:
               // palette: bias=0, full INDIGO->VIOLET->CYAN
               float t = tw[i].pal;
               float r,g,b;
-              if (t < 0.5f) { float u=t*2; r=0x1e+(0x8b-0x1e)*u; g=0x1b+(0x5c-0x1b)*u; b=0x4b+(0xf6-0x4b)*u; }
-              else { float u=(t-0.5f)*2; r=0x8b+(0x5c-0x8b)*u; g=0x5c+(0xf6-0x5c)*u; b=0xf6+(0xe3-0xf6)*u; }
+              if (t < 0.5f) { float u=t*2; r=0x1e +(0x8b-0x1e)*u; g=0x1b +(0x5c-0x1b)*u; b=0x4b +(0xf6-0x4b)*u; }
+              else { float u=(t-0.5f)*2; r=0x8b +(0x5c-0x8b)*u; g=0x5c +(0xf6-0x5c)*u; b=0xf6 +(0xe3-0xf6)*u; }
               px_r[tw[i].px] += r * br;
               px_g[tw[i].px] += g * br;
               px_b[tw[i].px] += b * br;
@@ -112,13 +112,13 @@ light:
                   int active = 0;
                   for (int j=0;j<MAX_TW;j++) if (tw[j].life_ms > 0 && tw[j].age_ms < tw[j].life_ms) active++;
                   if (active < 5) {
-                    tw[i].px = random(0, N);
+                    tw[i].px = (esp_random() % N);
                     tw[i].age_ms = 0;
-                    tw[i].life_ms = 750 + random(0, 226) - 113;
+                    tw[i].life_ms = 750 + (esp_random() % 226) - 113;
                     tw[i].fade_in_ms = 150;
                     tw[i].hold_ms = 200;
-                    tw[i].pal = (float)random(0, 1000) / 1000.0f;
-                    tw[i].maxB = 1.0f * (0.7f + (float)random(0,300)/1000.0f);
+                    tw[i].pal = (float)(esp_random() % 1000) / 1000.0f;
+                    tw[i].maxB = 1.0f * (0.7f + (float)(esp_random() % 300)/1000.0f);
                     last_spawn = now;
                   }
                   break;
@@ -139,8 +139,8 @@ light:
               br *= tw[i].maxB;
               float t = tw[i].pal;
               float r,g,b;
-              if (t < 0.5f) { float u=t*2; r=0x1e+(0x8b-0x1e)*u; g=0x1b+(0x5c-0x1b)*u; b=0x4b+(0xf6-0x4b)*u; }
-              else { float u=(t-0.5f)*2; r=0x8b+(0x5c-0x8b)*u; g=0x5c+(0xf6-0x5c)*u; b=0xf6+(0xe3-0xf6)*u; }
+              if (t < 0.5f) { float u=t*2; r=0x1e +(0x8b-0x1e)*u; g=0x1b +(0x5c-0x1b)*u; b=0x4b +(0xf6-0x4b)*u; }
+              else { float u=(t-0.5f)*2; r=0x8b +(0x5c-0x8b)*u; g=0x5c +(0xf6-0x5c)*u; b=0xf6 +(0xe3-0xf6)*u; }
               px_r[tw[i].px] += r * br;
               px_g[tw[i].px] += g * br;
               px_b[tw[i].px] += b * br;
@@ -181,13 +181,13 @@ light:
                   int active = 0;
                   for (int j=0;j<MAX_TW;j++) if (tw[j].life_ms > 0 && tw[j].age_ms < tw[j].life_ms) active++;
                   if (active < 11) {
-                    tw[i].px = random(0, N);
+                    tw[i].px = (esp_random() % N);
                     tw[i].age_ms = 0;
-                    tw[i].life_ms = 950 + random(0, 286) - 143;
+                    tw[i].life_ms = 950 + (esp_random() % 286) - 143;
                     tw[i].fade_in_ms = 150;
                     tw[i].hold_ms = 50;
-                    tw[i].pal = (float)random(0, 1000) / 1000.0f;
-                    tw[i].maxB = 0.55f * (0.7f + (float)random(0,300)/1000.0f);
+                    tw[i].pal = (float)(esp_random() % 1000) / 1000.0f;
+                    tw[i].maxB = 0.55f * (0.7f + (float)(esp_random() % 300)/1000.0f);
                     last_spawn = now;
                   }
                   break;
@@ -224,8 +224,8 @@ light:
               float t = tw[i].pal + 0.5f * 0.35f;
               if (t > 1.0f) t = 1.0f; if (t < 0.0f) t = 0.0f;
               float r,g,b;
-              if (t < 0.5f) { float u=t*2; r=0x1e+(0x8b-0x1e)*u; g=0x1b+(0x5c-0x1b)*u; b=0x4b+(0xf6-0x4b)*u; }
-              else { float u=(t-0.5f)*2; r=0x8b+(0x5c-0x8b)*u; g=0x5c+(0xf6-0x5c)*u; b=0xf6+(0xe3-0xf6)*u; }
+              if (t < 0.5f) { float u=t*2; r=0x1e +(0x8b-0x1e)*u; g=0x1b +(0x5c-0x1b)*u; b=0x4b +(0xf6-0x4b)*u; }
+              else { float u=(t-0.5f)*2; r=0x8b +(0x5c-0x8b)*u; g=0x5c +(0xf6-0x5c)*u; b=0xf6 +(0xe3-0xf6)*u; }
               px_r[tw[i].px] += r * br;
               px_g[tw[i].px] += g * br;
               px_b[tw[i].px] += b * br;
@@ -266,13 +266,13 @@ light:
                   int active = 0;
                   for (int j=0;j<MAX_TW;j++) if (tw[j].life_ms > 0 && tw[j].age_ms < tw[j].life_ms) active++;
                   if (active < 5) {
-                    tw[i].px = random(0, N);
+                    tw[i].px = (esp_random() % N);
                     tw[i].age_ms = 0;
-                    tw[i].life_ms = 3200 + random(0, 960) - 480;
+                    tw[i].life_ms = 3200 + (esp_random() % 960) - 480;
                     tw[i].fade_in_ms = 1400;
                     tw[i].hold_ms = 600;
-                    tw[i].pal = (float)random(0, 1000) / 1000.0f;
-                    tw[i].maxB = 0.55f * (0.7f + (float)random(0,300)/1000.0f);
+                    tw[i].pal = (float)(esp_random() % 1000) / 1000.0f;
+                    tw[i].maxB = 0.55f * (0.7f + (float)(esp_random() % 300)/1000.0f);
                     last_spawn = now;
                   }
                   break;
@@ -308,8 +308,8 @@ light:
               float t = tw[i].pal - 0.3f * 0.35f;
               if (t > 1.0f) t = 1.0f; if (t < 0.0f) t = 0.0f;
               float r,g,b;
-              if (t < 0.5f) { float u=t*2; r=0x1e+(0x8b-0x1e)*u; g=0x1b+(0x5c-0x1b)*u; b=0x4b+(0xf6-0x4b)*u; }
-              else { float u=(t-0.5f)*2; r=0x8b+(0x5c-0x8b)*u; g=0x5c+(0xf6-0x5c)*u; b=0xf6+(0xe3-0xf6)*u; }
+              if (t < 0.5f) { float u=t*2; r=0x1e +(0x8b-0x1e)*u; g=0x1b +(0x5c-0x1b)*u; b=0x4b +(0xf6-0x4b)*u; }
+              else { float u=(t-0.5f)*2; r=0x8b +(0x5c-0x8b)*u; g=0x5c +(0xf6-0x5c)*u; b=0xf6 +(0xe3-0xf6)*u; }
               px_r[tw[i].px] += r * br;
               px_g[tw[i].px] += g * br;
               px_b[tw[i].px] += b * br;
@@ -350,13 +350,13 @@ light:
                   int active = 0;
                   for (int j=0;j<MAX_TW;j++) if (tw[j].life_ms > 0 && tw[j].age_ms < tw[j].life_ms) active++;
                   if (active < 9) {
-                    tw[i].px = random(0, N);
+                    tw[i].px = (esp_random() % N);
                     tw[i].age_ms = 0;
-                    tw[i].life_ms = 1500 + random(0, 450) - 225;
+                    tw[i].life_ms = 1500 + (esp_random() % 450) - 225;
                     tw[i].fade_in_ms = 700;
                     tw[i].hold_ms = 350;
-                    tw[i].pal = (float)random(0, 1000) / 1000.0f;
-                    tw[i].maxB = 0.9f * (0.7f + (float)random(0,300)/1000.0f);
+                    tw[i].pal = (float)(esp_random() % 1000) / 1000.0f;
+                    tw[i].maxB = 0.9f * (0.7f + (float)(esp_random() % 300)/1000.0f);
                     last_spawn = now;
                   }
                   break;
@@ -392,8 +392,8 @@ light:
               // bias = 0
               float t = tw[i].pal;
               float r,g,b;
-              if (t < 0.5f) { float u=t*2; r=0x1e+(0x8b-0x1e)*u; g=0x1b+(0x5c-0x1b)*u; b=0x4b+(0xf6-0x4b)*u; }
-              else { float u=(t-0.5f)*2; r=0x8b+(0x5c-0x8b)*u; g=0x5c+(0xf6-0x5c)*u; b=0xf6+(0xe3-0xf6)*u; }
+              if (t < 0.5f) { float u=t*2; r=0x1e +(0x8b-0x1e)*u; g=0x1b +(0x5c-0x1b)*u; b=0x4b +(0xf6-0x4b)*u; }
+              else { float u=(t-0.5f)*2; r=0x8b +(0x5c-0x8b)*u; g=0x5c +(0xf6-0x5c)*u; b=0xf6 +(0xe3-0xf6)*u; }
               px_r[tw[i].px] += r * br;
               px_g[tw[i].px] += g * br;
               px_b[tw[i].px] += b * br;
